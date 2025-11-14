@@ -1,0 +1,76 @@
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.optimize import curve_fit
+from calendar import monthrange
+
+### Task 1
+startMonths = 10 + 12 * 20  # October 2020
+
+def dateToMonths(dates: np.ndarray) -> np.ndarray:
+    '''
+    Convert a numpy array of dates in the format 'MM/DD/YY' to the number of months since Oct 2020.
+    '''
+    months = np.array([int(date.split('/')[0]) for date in dates])
+    years = np.array([int(date.split('/')[2]) for date in dates])
+    monthsNum = months + 12 * years
+    monthsNum -= startMonths
+    return monthsNum
+
+def monthsToDate(monthsNum: np.ndarray) -> np.ndarray:
+    '''
+    Convert a numpy array of the number of months since Oct 2020 to a date in the format 'MM/DD/YY'.
+    '''
+    monthsNum += startMonths
+    years = monthsNum // 12
+    months = monthsNum % 12
+    months = np.where(months == 0, 12, months)  # Adjust for December
+    # Calculate the last day of each month
+    days = [monthrange(2000 + year, month)[1] for month, year in zip(months, years)]
+    return np.array([f'{month:02d}/{day:02d}/{year}' for month, year, day in zip(months, years, days)])
+
+# Import data
+data = np.genfromtxt('JPMorganTest/Task 1/data.txt', delimiter=',', dtype=str)
+dates = dateToMonths(data[1:, 0])
+prices = data[1:, 1].astype(float)
+
+# Hypothesis: prices can be modeled as a combination of a sine wave and a linear trend
+def fit_fct(x, a, b, c, d, e):
+    return a * np.sin(b * x + c) + d * x + e
+
+# Estimate the parameters a, b, c, d, e for fit_fct
+fit = curve_fit(fit_fct, dates, prices, p0=[1, .5, 1, 1, 1])
+# print(f'Fit parameters: {fit[0]}')
+
+# New data according to the model
+x_fit = np.linspace(min(dates), max(dates), 1000)
+y_fit = fit_fct(x_fit, *fit[0])
+
+# Function to get price for a specific date
+def priceFunctionDate(date: str) -> float:
+    '''
+    input: date in the format 'MM/DD/YY'
+    output: (date_num, price) where date_num is the data in months from Oct 2020
+    '''
+    month = int(date.split('/')[0])
+    year = int(date.split('/')[2])
+    date_num = month + 12 * year
+    date_num -= startMonths
+    return date_num, fit_fct(date_num, *fit[0])
+
+# Visualization
+def visualizeData():
+    fig, ax = plt.subplots(figsize=(10, 5))
+    ax.plot(dates, prices, '.', label='data')
+    ax.plot(x_fit, y_fit, label='fit', linestyle='-')
+    ax.set_xticks(np.arange(len(dates)))
+    labels = monthsToDate(dates)
+    ax.set_xticklabels(labels, rotation=90)
+    ax.set_xlabel('Dates')
+    ax.set_ylabel('Price in au')
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig('JPMorganTest/Task 1/plots/plot.png')
+    plt.show()
+
+if __name__ == '__main__':
+    visualizeData()
